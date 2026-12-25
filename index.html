@@ -103,6 +103,7 @@ body[data-v=ini] main{margin-top:-60px;position:relative}
 <div class="v ini">
  <section class="cx" id="copia" hidden><h2>Cópia dos seus gastos</h2><p class="dica" style="margin:6px 0 12px">Faz um mês desde a última. Guarde o arquivo por segurança.</p><div class="row" style="justify-content:flex-start"><button class="pg" id="cbaixa">Baixar</button><button class="lk2" id="cdep">Depois</button></div></section>
  <section class="cx" id="olho" hidden><h2>A pagar</h2><div id="lolho"></div></section>
+ <section class="cx" id="perto" hidden><h2>Limites</h2><div id="lperto" style="margin-top:10px"></div></section>
  <section class="cx"><div class="row"><h2>Últimos</h2><button class="lk2" data-aba="ext">Ver tudo</button></div><div id="ult"></div></section>
 </div>
 <section class="v ext"><div class="cx"><input id="busca" type="search" placeholder="Buscar neste mês" aria-label="Buscar neste mês"><button id="filtro" hidden></button><div id="lista"></div></div></section>
@@ -258,7 +259,7 @@ function pinta(){
  $('cats').innerHTML=c5.map(([c,v])=>{const L=LIM[c]||0;return`<button class="cat" data-c="${esc(c)}" aria-pressed="${c===filtro}"><span class="row"><span style="font-weight:500">${esc(c)}</span><span class="num">${brl(v)}</span></span><span class="b"><i class="${L&&v>L?'x':''}" style="width:${L?Math.min(100,v/L*100):v/cs[0][1]*100}%"></i></span>${L&&v>=L*.8?`<small class="${v>L?'at':''}">${v>L?`Passou ${brl(v-L)} do limite de ${brl(L)}`:`Restam ${brl(L-v)} de ${brl(L)}`}</small>`:''}</button>`}).join('')+cp;
  const ms=[-5,-4,-3,-2,-1,0].map(n=>somaMes(mes,n)),vs=ms.map(m=>soma(gastosDe(m))),mx=Math.max(1,...vs);
  $('meses').innerHTML=ms.map((m,i)=>{const n=nomeMes(m,{month:'short'}).replace('.','');return`<button data-m="${m}" aria-current="${m===mes}" aria-label="${n}: ${brl(vs[i])}"><em style="font-style:normal" class="num">${vs[i]?oculto?'••':(vs[i]>=1e5?(vs[i]/1e5).toFixed(1).replace('.',',')+' mil':Math.round(vs[i]/100)):''}</em><span><i style="height:${vs[i]/mx*100}%"></i></span>${n}</button>`}).join('');
- olho();inicio();cartoes();lembra();
+ olho();limites();inicio();cartoes();lembra();
  
  $('filtro').hidden=!filtro;$('filtro').textContent=filtro+'  ×  limpar filtro';
  const q=norm($('busca').value.trim()),v=todos.filter(x=>(!filtro||(x.cat===filtro&&!rec(x)))&&(!q||norm([x.desc,x.cat,x.cartao?cartao(x.cartao).nome:x.pag].join(' ')).includes(q))).sort((a,b)=>b.data.localeCompare(a.data)||b.criado-a.criado);
@@ -281,6 +282,19 @@ function olho(){
  for(const k in ft){const f=ft[k],d=dia(f.m,cartao(f.c).vence);if(pagas.has(k)||!lim(d)||dias(d)<-30)continue;
   h.push([d,`<div class="l"><button class="g" data-ir="${f.m}">${av('_f')}<span><b>Fatura ${esc(cartao(f.c).nome)}</b><small class="${dias(d)<=0?'at':''}">${prazo(d)}</small></span><span class="num">${brl(f.v)}</span></button><button class="pg" data-ft="${esc(k)}">Paguei</button></div>`])}
  $('olho').hidden=!h.length;const[o3,op]=fatia('olho',h.sort((a,b)=>a[0].localeCompare(b[0])),2);$('lolho').innerHTML=o3.map(x=>x[1]).join('')+op;
+}
+// limite por categoria: avisa a partir de 90% (num limite de R$ 1.000, quando faltam R$ 100)
+const PERTO=.9,
+gastoCat=(m,c)=>soma([...new Map([...itens,...prox].map(x=>[x.id,x])).values()].filter(x=>!rec(x)&&x.cat===c&&mesDe(x)===m)),
+txtLim=(v,L)=>v>L?`passou ${brl(v-L)} do limite de ${brl(L)}`:v===L?`chegou no limite de ${brl(L)}`:`perto do limite, restam ${brl(L-v)} de ${brl(L)}`;
+function avisaLim(c,m){
+ const L=LIM[c],h=hoje().slice(0,7);if(!L||m<somaMes(h,-2)||m>somaMes(h,1))return'';
+ const v=gastoCat(m,c);return v>=L*PERTO?`. ${c}: ${txtLim(v,L)}`:'';
+}
+function limites(){
+ const m=hoje().slice(0,7),l=Object.keys(LIM).filter(c=>CATS.includes(c)&&LIM[c]>0).map(c=>[c,gastoCat(m,c),LIM[c]]).filter(([,v,L])=>v>=L*PERTO).sort((a,b)=>b[1]/b[2]-a[1]/a[2]);
+ $('perto').hidden=!l.length;
+ $('lperto').innerHTML=l.map(([c,v,L])=>`<button class="cat" data-c="${esc(c)}"><span class="row"><span style="font-weight:500">${esc(c)}</span><span class="num">${brl(v)}</span></span><span class="b"><i class="${v>=L?'x':''}" style="width:${Math.min(100,v/L*100)}%"></i></span><small class="${v>=L?'at':''}">${esc(txtLim(v,L).replace(/^./,a=>a.toUpperCase()))}</small></button>`).join('');
 }
 function inicio(){
  const l=prox.filter(x=>x.data<=hoje()).sort((a,b)=>b.data.localeCompare(a.data)||b.criado-a.criado).slice(0,3);
@@ -410,7 +424,7 @@ $('fg').onsubmit=async e=>{
   const env=await grava(b.commit());
   $('dg').close();
   const fora=c&&comp!==mes?` na fatura de ${nomeMes(comp,{month:'long'})}`:'';
-  toast((edit?(q>1?q+' lançamentos atualizados':'Atualizado'):n>1?n+' lançamentos salvos':R?'Receita salva':'Gasto salvo')+fora+semNet(env),fora?()=>vai(comp):null,'Ver');
+  toast((edit?(q>1?q+' lançamentos atualizados':'Atualizado'):n>1?n+' lançamentos salvos':R?'Receita salva':'Gasto salvo')+fora+semNet(env)+(R?'':avisaLim(base.cat,comp||data.slice(0,7))),fora?()=>vai(comp):null,'Ver');
   if(!c&&aba!=='ini'&&data.slice(0,7)!==mes)vai(data.slice(0,7));
  }catch(x){erro(msgErro(x))}
 };
@@ -443,7 +457,7 @@ $('fg').oninput=e=>{if(e.target.id==='pago')tocou=true;if(e.target.id==='data'&&
 $('tipo').onclick=e=>{const b=e.target.closest('[data-t]');if(b)muda(b.dataset.t)};$('lolho').onclick=clique;
 addEventListener('visibilitychange',()=>{if(!document.hidden)pinta()});
 $('lista').onclick=clique;
-$('cats').onclick=e=>{const b=e.target.closest('[data-c]');if(b){const c=b.dataset.c;irAba('ext');filtro=c;pinta()}};
+$('cats').onclick=$('lperto').onclick=e=>{const b=e.target.closest('[data-c]');if(b){const c=b.dataset.c;irAba('ext');filtro=c;pinta()}};
 $('meses').onclick=e=>{const b=e.target.closest('[data-m]');if(b&&b.dataset.m!==mes)vai(b.dataset.m)};
 $('filtro').onclick=()=>{filtro='';pinta()};$('busca').oninput=()=>{pag.ext=0;pinta()};
 $('ant').onclick=()=>vai(somaMes(mes,-1));$('prox').onclick=()=>vai(somaMes(mes,1));
