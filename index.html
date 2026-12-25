@@ -81,7 +81,7 @@ body[data-v=ini] main{margin-top:-60px;position:relative}
 .av{width:42px;height:42px;border-radius:50%;background:var(--soft);display:grid!important;place-items:center;flex:none;font-weight:600;font-style:normal;color:var(--link)}.av svg{width:21px;height:21px}@media(max-width:480px){.l:has(.pg) .av{display:none!important}}
 .ct{border-radius:16px;background:radial-gradient(circle at 100% 0,color-mix(in srgb,var(--acc) 38%,transparent),transparent 55%),var(--blue);color:#fff;padding:18px;display:grid;gap:3px}.ct b{font-size:30px;line-height:1.2}.ct h2{margin-bottom:22px}
 .cat{display:block;width:100%;text-align:left;padding:8px 10px;margin-inline:-10px;width:calc(100% + 20px)}
-.cat small{font-size:14px;color:var(--mut)}.cat .b i.x{background:var(--red)}.cat[aria-pressed=true]{background:var(--soft)}
+.cat small{font-size:14px;color:var(--mut)}.cat small.at{color:var(--red)}.cat .b i.x{background:var(--red)}.cat[aria-pressed=true]{background:var(--soft)}
 .cat .b{display:block;height:8px;margin-top:5px;background:var(--soft);border-radius:4px;overflow:hidden}.cat .b i{display:block;height:100%;background:var(--link);border-radius:4px}
 .meses{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-top:14px}
 .meses button{padding:0;display:grid;grid-template-rows:20px 110px 28px;font-size:13px;text-align:center}
@@ -103,7 +103,7 @@ body[data-v=ini] main{margin-top:-60px;position:relative}
 <div class="v ini">
  <section class="cx" id="copia" hidden><h2>Cópia dos seus gastos</h2><p class="dica" style="margin:6px 0 12px">Faz um mês desde a última. Guarde o arquivo por segurança.</p><div class="row" style="justify-content:flex-start"><button class="pg" id="cbaixa">Baixar</button><button class="lk2" id="cdep">Depois</button></div></section>
  <section class="cx" id="olho" hidden><h2>A pagar</h2><div id="lolho"></div></section>
- <section class="cx" id="perto" hidden><h2>Limites</h2><div id="lperto" style="margin-top:10px"></div></section>
+ <section class="cx" id="perto" aria-label="Limites" style="padding-block:6px" hidden><div id="lperto"></div></section>
  <section class="cx"><div class="row"><h2>Últimos</h2><button class="lk2" data-aba="ext">Ver tudo</button></div><div id="ult"></div></section>
 </div>
 <section class="v ext"><div class="cx"><input id="busca" type="search" placeholder="Buscar neste mês" aria-label="Buscar neste mês"><button id="filtro" hidden></button><div id="lista"></div></div></section>
@@ -294,7 +294,7 @@ function avisaLim(c,m){
 function limites(){
  const m=hoje().slice(0,7),l=Object.keys(LIM).filter(c=>CATS.includes(c)&&LIM[c]>0).map(c=>[c,gastoCat(m,c),LIM[c]]).filter(([,v,L])=>v>=L*PERTO).sort((a,b)=>b[1]/b[2]-a[1]/a[2]);
  $('perto').hidden=!l.length;
- $('lperto').innerHTML=l.map(([c,v,L])=>`<button class="cat" data-c="${esc(c)}"><span class="row"><span style="font-weight:500">${esc(c)}</span><span class="num">${brl(v)}</span></span><span class="b"><i class="${v>=L?'x':''}" style="width:${Math.min(100,v/L*100)}%"></i></span><small class="${v>=L?'at':''}">${esc(txtLim(v,L).replace(/^./,a=>a.toUpperCase()))}</small></button>`).join('');
+ $('lperto').innerHTML=l.map(([c,v,L])=>`<button class="cat" data-c="${esc(c)}"><span class="row"><span style="font-weight:500">${esc(c)}</span><small class="num${v>=L?' at':''}">${v>L?'passou '+brl(v-L):v===L?'no limite':'restam '+brl(L-v)}</small></span><span class="b" style="height:3px"><i class="${v>=L?'x':''}" style="width:${Math.min(100,v/L*100)}%"></i></span></button>`).join('');
 }
 function inicio(){
  const l=prox.filter(x=>x.data<=hoje()).sort((a,b)=>b.data.localeCompare(a.data)||b.criado-a.criado).slice(0,3);
