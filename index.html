@@ -94,14 +94,18 @@ form select{background-image:linear-gradient(45deg,#0000 50%,currentColor 50%),l
 form .val{height:68px;font:500 34px Spectral,Georgia,serif}
 .par{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
 .ok{background:var(--blue);color:#fff;font-weight:600;min-height:52px}.ok:disabled{opacity:.6}
-.op{background:var(--soft);font-weight:500;min-height:50px}.del{color:var(--red);font-weight:500}.err{color:var(--red);margin:0}.dica{margin:0;color:var(--mut);font-size:14px}
-@media(max-width:600px){#dg{width:100%;height:100%;max-height:none;border-radius:0;margin:0}#dl,#dm{width:calc(100% - 32px)}}
+#lcat{display:grid;gap:8px}.lc{display:flex;gap:4px}.lc input{flex:1}.lc button{color:var(--red);font-size:14px;padding:0 8px}.op:disabled{opacity:.5}.op{background:var(--soft);font-weight:500;min-height:50px}.del{color:var(--red);font-weight:500}.err{color:var(--red);margin:0}.dica{margin:0;color:var(--mut);font-size:14px}
+@media(max-width:600px){#dg,#dc{width:100%;height:100%;max-height:none;border-radius:0;margin:0}#dl,#dm{width:calc(100% - 32px)}}
 </style>
 <button class="fab" id="novo" disabled>+ Novo gasto</button>
 <div id="toast" role="status" hidden><span id="tt"></span><button id="tb">Desfazer</button></div>
 
 <dialog id="dm" aria-labelledby="dmt"><form method="dialog"><div class="row"><h2 id="dmt">Opções</h2><button>Fechar</button></div>
- <p class="dica" id="quem"></p><button type="button" class="op" id="csv">Exportar CSV</button><button type="button" class="op" id="bimp">Importar CSV</button><input type="file" id="arq" accept=".csv,text/csv" hidden aria-label="Arquivo CSV"><p class="dica" id="impt" role="status"></p><button type="button" class="del" id="sair">Sair da conta</button></form></dialog>
+ <p class="dica" id="quem"></p><button type="button" class="op" id="bcat" disabled>Categorias</button><button type="button" class="op" id="csv">Exportar CSV</button><button type="button" class="op" id="bimp">Importar CSV</button><input type="file" id="arq" accept=".csv,text/csv" hidden aria-label="Arquivo CSV"><p class="dica" id="impt" role="status"></p><button type="button" class="del" id="sair">Sair da conta</button></form></dialog>
+<dialog id="dc" aria-labelledby="dct"><form id="fc" novalidate><div class="row"><h2 id="dct">Categorias</h2><button type="button" id="fechac">Cancelar</button></div>
+ <p class="dica">Toque no nome para mudar. Ao renomear, os gastos antigos mudam junto. Ao remover, eles continuam com o nome antigo.</p>
+ <div id="lcat"></div><button type="button" class="op" id="addcat">+ Nova categoria</button>
+ <p class="err" id="errc" role="alert" hidden></p><button class="ok" id="salvarc">Salvar categorias</button></form></dialog>
 <dialog id="dg" aria-labelledby="dgt"><form id="fg" novalidate>
  <div class="row"><h2 id="dgt">Novo gasto</h2><button type="button" id="fecha">Cancelar</button></div>
  <label>Valor (R$)<input class="val num" id="valor" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>
@@ -139,7 +143,7 @@ const firebaseConfig = {
 <script>
 {
 const $=i=>document.getElementById(i),
-CATS=['Mercado','Restaurante e lanche','Casa','Contas','Transporte','Saúde','Lazer','Compras','Assinaturas','Educação','Outros'],
+PADRAO=['Mercado','Restaurante e lanche','Casa','Contas','Transporte','Saúde','Lazer','Compras','Assinaturas','Educação','Outros'],
 PAGS=['Pix','Crédito','Débito','Dinheiro','Boleto'],
 esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),
 brl=c=>(c/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}),
@@ -153,8 +157,8 @@ somaData=(d,n)=>{const m=somaMes(d.slice(0,7),n),u=new Date(+m.slice(0,4),+m.sli
 cent=s=>{s=s.replace(/[R$\s]/g,'');if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');return /^\d+(\.\d{0,2})?$/.test(s)?Math.round(s*100):NaN},
 campo=c=>(c/100).toFixed(2).replace('.',','),
 norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-let db,mes=hoje().slice(0,7),fim='',itens=[],pronto=false,limite=0,filtro='',edit=null,id0='',parar,relogio,desfaz,tt;
-$('cat').innerHTML=CATS.map(c=>`<option>${c}</option>`).join('');
+let CATS=PADRAO,db,mes=hoje().slice(0,7),fim='',itens=[],pronto=false,limite=0,filtro='',edit=null,id0='',parar,relogio,desfaz,tt;
+const opcoes=x=>{$('cat').innerHTML=(x&&!CATS.includes(x)?[...CATS,x]:CATS).map(c=>`<option>${esc(c)}</option>`).join('')};opcoes();
 $('pag').innerHTML=PAGS.map(c=>`<option>${c}</option>`).join('');
 
 const aviso=t=>{$('aviso').hidden=!t;$('avisot').textContent=t||''};
@@ -204,7 +208,7 @@ function abre(x){
  $('dgt').textContent=x?'Editar gasto':'Novo gasto';
  $('valor').value=x?campo(x.valor):'';$('desc').value=x?.desc||'';
  let u={};try{u=JSON.parse(localStorage.ultimo||'{}')}catch{}
- $('cat').value=x?.cat||u.cat||CATS[0];$('pag').value=x?.pag||u.pag||PAGS[0];
+ opcoes(x?.cat);$('cat').value=x?.cat||(CATS.includes(u.cat)?u.cat:CATS[0]);$('pag').value=x?.pag||u.pag||PAGS[0];
  $('data').value=x?.data||(mes===hoje().slice(0,7)?hoje():mes+'-01');
  $('rep').hidden=!!x;$('exc').hidden=!x;$('excs').hidden=!(x&&x.serie&&x.n<x.de);
  trava(false);modo();$('dg').showModal();if(!x)$('valor').focus();
@@ -282,15 +286,36 @@ $('arq').onchange=async()=>{const f=$('arq').files[0];if(!f)return;$('bimp').dis
  try{const ls=(await f.text()).replace(/^\ufeff/,'').split(/\r?\n/).slice(1).filter(Boolean),visto={},ok=[];
   for(const l of ls){const[d,desc,cat,pag,val,parc]=linha(l),m=/^(\d\d)\/(\d\d)\/(\d{4})$/.exec(d||''),v=cent(val||'');if(!m||!(v>0))continue;
    visto[l]=(visto[l]||0)+1;const p=/^(\d+) de (\d+)$/.exec(parc||'');
-   ok.push(['imp-'+hash(l+'#'+visto[l]),{data:`${m[3]}-${m[2]}-${m[1]}`,desc:desc||'',cat:CATS.includes(cat)?cat:'Outros',pag:PAGS.includes(pag)?pag:'Pix',valor:v,criado:Date.now(),...(p?{modo:'p',n:+p[1],de:+p[2]}:{})}])}
+   ok.push(['imp-'+hash(l+'#'+visto[l]),{data:`${m[3]}-${m[2]}-${m[1]}`,desc:desc||'',cat:(cat||'').trim().slice(0,30)||'Outros',pag:PAGS.includes(pag)?pag:'Pix',valor:v,criado:Date.now(),...(p?{modo:'p',n:+p[1],de:+p[2]}:{})}])}
   for(let i=0;i<ok.length;i+=400){const b=fs.batch();ok.slice(i,i+400).forEach(([k,x])=>b.set(db.collection('gastos').doc(k),x));await b.commit()}
   $('impt').textContent=ok.length?`${ok.length} gastos importados.`+(ok.length<ls.length?` ${ls.length-ok.length} linhas ignoradas.`:''):'Nenhum gasto encontrado. Use o CSV exportado por este app.';
  }catch(e){$('impt').textContent=msgErro(e)}
  $('arq').value='';$('bimp').disabled=false};
 $('bmenu').onclick=()=>{$('impt').textContent='';$('dm').showModal()};
 
+// ---- categorias ----
+const linhaCat=(o,foca)=>{const d=document.createElement('div');d.className='lc';d.dataset.o=o;
+ d.innerHTML='<input maxlength="30" autocomplete="off" aria-label="Nome da categoria" placeholder="Nome da categoria"><button type="button">Remover</button>';
+ d.firstChild.value=o;d.lastChild.onclick=()=>d.remove();$('lcat').append(d);if(foca)d.firstChild.focus()};
+$('bcat').onclick=()=>{$('dm').close();$('lcat').replaceChildren();CATS.forEach(c=>linhaCat(c));$('errc').hidden=true;$('dc').showModal()};
+$('addcat').onclick=()=>linhaCat('',true);$('fechac').onclick=()=>$('dc').close();
+$('fc').onsubmit=async e=>{e.preventDefault();if($('salvarc').disabled)return;
+ const erroc=t=>{$('errc').textContent=t;$('errc').hidden=false};$('errc').hidden=true;
+ const ls=[...$('lcat').children].map(d=>({o:d.dataset.o,n:d.firstChild.value.trim()})).filter(x=>x.o||x.n);
+ if(!ls.length)return erroc('Deixe pelo menos uma categoria.');
+ if(ls.some(x=>!x.n))return erroc('Tem categoria sem nome. Escreva um nome ou toque em Remover.');
+ const rep=ls.find((x,i)=>ls.findIndex(y=>norm(y.n)===norm(x.n))!==i);if(rep)return erroc(`“${rep.n}” está repetida.`);
+ $('salvarc').disabled=true;$('salvarc').textContent='Salvando…';
+ try{
+  const ops=[];for(const x of ls)if(x.o&&x.o!==x.n){const q=await db.collection('gastos').where('cat','==',x.o).get();q.docs.forEach(d=>ops.push([d.id,x.n]))}
+  for(let i=0;i<ops.length;i+=400){const b=fs.batch();ops.slice(i,i+400).forEach(([k,n])=>b.update(db.collection('gastos').doc(k),{cat:n}));await b.commit()}
+  await db.doc('config/categorias').set({lista:ls.map(x=>x.n)});
+  filtro='';pinta();$('dc').close();toast('Categorias salvas');
+ }catch(x){erroc(msgErro(x))}
+ $('salvarc').disabled=false;$('salvarc').textContent='Salvar categorias'};
+
 // ---- login ----
-let fs,auth,novaConta=false,pararL;
+let fs,auth,novaConta=false,pararL,pararC;
 const lerro=t=>{$('lerro').textContent=t||'';$('lerro').hidden=!t};
 const ERR={'auth/invalid-email':'E-mail inválido.','auth/missing-password':'Digite a senha.','auth/weak-password':'Use uma senha com pelo menos 6 caracteres.','auth/password-does-not-meet-requirements':'Senha fraca. Use mais caracteres, com letras e números.','auth/email-already-in-use':'Esse e-mail já tem conta. Toque em “Já tenho conta”.','auth/invalid-credential':'E-mail ou senha errados.','auth/user-not-found':'E-mail ou senha errados.','auth/wrong-password':'E-mail ou senha errados.','auth/too-many-requests':'Muitas tentativas. Espere alguns minutos.','auth/network-request-failed':'Sem conexão. Confira a internet.','auth/operation-not-allowed':'Ative o login por E-mail/senha no Firebase.','auth/configuration-not-found':'Ative o login por E-mail/senha no Firebase.','auth/admin-restricted-operation':'A criação de contas está desligada.'};
 const legivel=e=>ERR[e?.code]||'Não deu certo. Tente de novo. ('+(e?.code||'erro')+')';
@@ -302,12 +327,13 @@ $('esq').onclick=async()=>{const m=$('email').value.trim();if(!m)return lerro('D
 $('sair').onclick=()=>{$('dm').close();auth.signOut()};
 
 function usuario(u){
- parar?.();pararL?.();parar=pararL=null;clearTimeout(relogio);db=null;itens=[];pronto=false;fim='';limite=0;filtro='';$('busca').value='';
- for(const i of['dg','dl','dm'])if($(i).open)$(i).close();
+ parar?.();pararL?.();pararC?.();parar=pararL=pararC=null;CATS=PADRAO;$('bcat').disabled=true;clearTimeout(relogio);db=null;itens=[];pronto=false;fim='';limite=0;filtro='';$('busca').value='';
+ for(const i of['dg','dl','dm','dc'])if($(i).open)$(i).close();
  $('toast').hidden=true;$('login').hidden=!!u;$('novo').disabled=!u;$('bmenu').hidden=!u;pinta();
  if(!u)return;
  const raiz='usuarios/'+u.uid+'/';db={collection:c=>fs.collection(raiz+c),doc:c=>fs.doc(raiz+c)};
  $('quem').textContent=u.email||'';aviso('Carregando seus gastos…');assina();
+ pararC=db.doc('config/categorias').onSnapshot(s=>{const l=s.data()?.lista;CATS=Array.isArray(l)&&l.length?l.map(String):PADRAO;if(!s.metadata.fromCache)$('bcat').disabled=false},()=>{});
  pararL=db.doc('config/geral').onSnapshot(s=>{limite=Number(s.data()?.limite)||0;pinta()},()=>{});
 }
 pinta();
