@@ -130,7 +130,7 @@ form .val{height:68px;font-size:34px;font-weight:600}
 .par{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
 .ok{background:var(--blue);color:#fff;font-weight:600;min-height:52px}.ok:disabled{opacity:.6}
 #lcat{display:grid;gap:8px}.lc{display:flex;gap:4px}.lc input{flex:1}.lc .li{flex:0 0 112px}.lc .di{flex:0 0 74px;text-align:center}.lc button{color:var(--red);font-size:24px;width:44px;flex:none;padding:0}.cab{font-size:14px;color:var(--mut);margin-bottom:-12px}.cab span:first-child{flex:1}.cab span{flex:0 0 156px}.cab.k span{flex:0 0 74px;text-align:center}.cab.k span:first-child{flex:1;text-align:left}.cab.k{padding-right:48px}#lcar{display:grid;gap:8px}.op:disabled{opacity:.5}.op{background:var(--soft);font-weight:500;min-height:50px}.del{color:var(--red);font-weight:500}.err{color:var(--red);margin:0}.dica{margin:0;color:var(--mut);font-size:14px}
-@media(max-width:600px){#dg,#dc,#dk{width:100%;height:100%;max-height:none;border-radius:0;margin:0}#dl,#dm,#dt,#dn,#dx{width:calc(100% - 32px)}}
+@media(max-width:600px){#dg,#dc,#dk{--v:calc(64px + env(safe-area-inset-top,0px));width:100%;height:calc(100% - var(--v));max-height:none;border-radius:18px 18px 0 0;margin:var(--v) 0 0}#dl,#dm,#dt,#dn,#dx{width:calc(100% - 32px)}}
 </style>
 <nav class="aba"><div><button data-aba="ini"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Início</button><button data-aba="ext"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>Extrato</button><button id="novo" aria-label="Novo lançamento" disabled><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button data-aba="car"><svg viewBox="0 0 24 24"><path d="M3 6h18v12H3zM3 10h18M6 15h4"/></svg>Cartões</button><button data-aba="res"><svg viewBox="0 0 24 24"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg>Resumo</button></div></nav>
 <div id="toast" role="status" hidden><span id="tt"></span><button id="tb">Desfazer</button></div>
@@ -152,7 +152,7 @@ body[data-v=ini] .nav,#saldo,#apagar,#blim{display:none!important}
  <p class="err" id="errc" role="alert" hidden></p><button class="ok" id="salvarc">Salvar categorias</button></form></dialog>
 <dialog id="dn" aria-labelledby="dnt"><form id="fn" novalidate><div class="row"><h2 id="dnt">Como quer ser chamado?</h2></div><label>Seu nome<input id="nome2" maxlength="20" autocomplete="given-name"></label><p class="err" id="errn" role="alert" hidden></p><button class="ok" id="salvarn">Salvar</button><button type="button" id="fechan">Agora não</button></form></dialog>
 <dialog id="dx" aria-labelledby="dxt"><form method="dialog"><div class="row"><h2 id="dxt">Lixeira</h2><button>Fechar</button></div><p class="dica">O que você exclui fica aqui por 30 dias.</p><div id="llix"></div></form></dialog>
-<dialog id="dt" aria-labelledby="dtt"><form method="dialog"><div class="row"><h2 id="dtt">Cores do app</h2><button>Pronto</button></div><div class="temas" id="temas"></div></form></dialog>
+<dialog id="dt" aria-labelledby="dtt"><form method="dialog"><div class="row"><h2 id="dtt">Cores do app</h2><button type="button" id="fechat">Cancelar</button></div><div class="temas" id="temas"></div><button class="ok">Salvar</button></form></dialog>
 <dialog id="dk" aria-labelledby="dkt"><form id="fk" novalidate><div class="row"><h2 id="dkt">Cartões de crédito</h2><button type="button" id="fechak">Cancelar</button></div>
  <p class="dica">Coloque o dia em que a fatura fecha e o dia em que vence. Compra feita no dia do fechamento ou depois cai na fatura seguinte.</p>
  <div class="lc cab k"><span>Nome</span><span>Fecha</span><span>Vence</span></div><div id="lcar"></div><button type="button" class="op" id="addcar">+ Novo cartão</button>
@@ -559,8 +559,29 @@ const tema=k=>{if(!Object.hasOwn(TEMAS,k))k='grafite';document.documentElement.d
  $('temas').innerHTML=Object.entries(TEMAS).map(([i,t])=>`<button type="button" data-k="${i}" aria-pressed="${i===k}"><i style="background:linear-gradient(90deg,${t[1]} 68%,${t[2]} 68%)"></i>${t[0]}</button>`).join('')};
 tema(document.documentElement.dataset.tema);
 $('blm').onclick=()=>{$('dm').close();$('blim').click()};
-$('btem').onclick=()=>{$('dm').close();$('dt').showModal()};
-$('temas').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;tema(k);db?.doc('config/aparencia').set({cor:k}).catch(()=>{})};
+// tocar numa cor mostra a prévia; só o Salvar grava, sair de outro jeito volta à cor de antes
+let corAntes='';
+$('btem').onclick=()=>{$('dm').close();corAntes=document.documentElement.dataset.tema;$('dt').showModal()};
+$('fechat').onclick=()=>$('dt').close();
+$('dt').querySelector('form').onsubmit=()=>{const k=document.documentElement.dataset.tema;if(k!==corAntes){db?.doc('config/aparencia').set({cor:k}).catch(e=>toast(msgErro(e)));toast('Cor salva')}corAntes=''};
+$('dt').onclose=()=>{if(corAntes)tema(corAntes);corAntes=''};
+$('temas').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;tema(b.dataset.k)};
+
+// ---- tocar fora fecha a tela ----
+// se havia algo digitado, o aviso traz "Voltar", que reabre do jeito que estava
+for(const d of document.querySelectorAll('dialog')){
+ const foto=()=>JSON.stringify([...d.querySelectorAll('input,select')].map(i=>i.type==='checkbox'?i.checked:i.value)),
+ fora=e=>{const r=d.getBoundingClientRect();return e.target===d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)},
+ abrir=()=>HTMLDialogElement.prototype.showModal.call(d),form=['dg','dc','dk','dl','dn'].includes(d.id);
+ let ini='',baixo=false;
+ d.showModal=()=>{abrir();ini=foto()};
+ d.addEventListener('pointerdown',e=>baixo=fora(e));
+ d.addEventListener('click',e=>{if(!baixo||!fora(e))return;baixo=false;
+  if(form&&d.querySelector('.ok').disabled)return; // está salvando
+  const mudou=form&&foto()!==ini;
+  if(d.id==='dn')$('fechan').click();else d.close();
+  if(mudou)toast('Fechado sem salvar',abrir,'Voltar')});
+}
 
 // ---- categorias ----
 const linhaCat=(o,foca)=>{const d=document.createElement('div');d.className='lc';d.dataset.o=o;
